@@ -46,9 +46,14 @@ export default {
     // and /v1/* (when ANTHROPIC_PROXY_URL is the root URL)
     if (pathname.startsWith('/anthropic/') || pathname.startsWith('/v1/')) {
       const apiPath = pathname.startsWith('/anthropic/') ? pathname.slice('/anthropic'.length) : pathname;
-      const target = `https://api.anthropic.com${apiPath}${url.search}`;
+      // Through Cloudflare, Anthropic sees the caller's country (loc=RU via /debug/egress) and answers 403.
+      // With ANTHROPIC_RELAY_URL set, requests go to a relay outside Cloudflare (Vercel, US), which forwards
+      // them to api.anthropic.com; the relay checks the same x-proxy-secret.
+      const relay = env.ANTHROPIC_RELAY_URL?.replace(/\/+$/, '');
+      const target = relay ? `${relay}${apiPath}${url.search}` : `https://api.anthropic.com${apiPath}${url.search}`;
       const headers = pickHeaders(request, ANTHROPIC_FORWARD_HEADERS);
       headers.set('x-api-key', env.ANTHROPIC_API_KEY);
+      if (relay) headers.set('x-proxy-secret', env.PROXY_SECRET);
       return fetch(target, {
         method: request.method,
         headers,

@@ -33,6 +33,13 @@
 	},
 	"upload_source_maps": true,
 	/**
+	 * Anthropic requests go through a relay outside Cloudflare: through Cloudflare,
+	 * Anthropic sees the caller's country and rejects requests from Russia (403).
+	 */
+	"vars": {
+		"ANTHROPIC_RELAY_URL": "https://vacations-mts.vercel.app/api/relay"
+	},
+	/**
 	 * Run the Worker next to api.anthropic.com instead of the Cloudflare PoP
 	 * closest to the caller. Calls from servers in Russia otherwise run in a
 	 * nearby PoP and Anthropic rejects them with 403 "Request not allowed".
