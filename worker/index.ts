@@ -27,6 +27,15 @@ export default {
     const pathname = '/' + url.pathname.replace(/^\/+/, '');
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
 
+    // Diagnostics: where this Worker runs and how a Cloudflare-fronted site
+    // (api.anthropic.com is one) sees its outbound requests. Behind the secret.
+    if (pathname === '/debug/egress') {
+      const trace = await fetch('https://www.cloudflare.com/cdn-cgi/trace').then((r) => r.text(), (e) => `trace failed: ${e}`);
+      const cf = request.cf as { colo?: string; country?: string } | undefined;
+      const inbound = `inbound colo=${cf?.colo ?? '?'} country=${cf?.country ?? '?'}`;
+      return new Response(`${inbound}\n--- outbound trace ---\n${trace}`, { headers: { 'content-type': 'text/plain' } });
+    }
+
     // Forward to Anthropic API
     // Handles both /anthropic/v1/* (when ANTHROPIC_PROXY_URL ends with /anthropic)
     // and /v1/* (when ANTHROPIC_PROXY_URL is the root URL)
