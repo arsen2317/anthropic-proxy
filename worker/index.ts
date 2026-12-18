@@ -1,3 +1,5 @@
+import { DurableObject } from 'cloudflare:workers';
+
 // Only forward headers the upstream API actually needs. Never pass through
 // anything from the inbound request that could reveal the true client
 // origin (cf-connecting-ip, cf-ipcountry, cf-ray, x-forwarded-for, via, ...) —
@@ -33,7 +35,10 @@ export default {
       const trace = await fetch('https://www.cloudflare.com/cdn-cgi/trace').then((r) => r.text(), (e) => `trace failed: ${e}`);
       const cf = request.cf as { colo?: string; country?: string } | undefined;
       const inbound = `inbound colo=${cf?.colo ?? '?'} country=${cf?.country ?? '?'}`;
-      return new Response(`${inbound}\n--- outbound trace ---\n${trace}`, { headers: { 'content-type': 'text/plain' } });
+      // The same trace, but fetched from a Durable Object pinned to North America
+      const stub = env.EGRESS.get(env.EGRESS.idFromName('egress-na'), { locationHint: 'wnam' });
+      const doTrace = await stub.fetch('https://egress/cdn-cgi-trace').then((r) => r.text(), (e) => `do trace failed: ${e}`);
+      return new Response(`${inbound}\n--- outbound trace ---\n${trace}\n--- durable object trace ---\n${doTrace}`, { headers: { 'content-type': 'text/plain' } });
     }
 
     // Forward to Anthropic API
@@ -71,3 +76,11 @@ export default {
     return new Response('Not Found', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+// Durable Object used as an egress point in North America (diagnostics for now)
+export class EgressDO extends DurableObject {
+  async fetch(_request: Request): Promise<Response> {
+    const trace = await fetch('https://www.cloudflare.com/cdn-cgi/trace').then((r) => r.text(), (e) => `trace failed: ${e}`);
+    return new Response(trace, { headers: { 'content-type': 'text/plain' } });
+  }
+}

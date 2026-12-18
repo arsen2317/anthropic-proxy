@@ -22,8 +22,15 @@
 		{
 			"tag": "v2",
 			"deleted_classes": ["WorkflowStatusDO"]
+		},
+		{
+			"tag": "v3",
+			"new_sqlite_classes": ["EgressDO"]
 		}
 	],
+	"durable_objects": {
+		"bindings": [{ "name": "EGRESS", "class_name": "EgressDO" }]
+	},
 	"upload_source_maps": true,
 	/**
 	 * Run the Worker next to api.anthropic.com instead of the Cloudflare PoP
